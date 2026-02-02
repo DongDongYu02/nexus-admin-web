@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+.page-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+}
+
+
+/* ant button 图标强制居中*/
+.ant-btn span svg {
+    display: block !important;
+}
+
+html[data-vxe-ui-theme="light"] {
+    /* 字体颜色 */
+    --vxe-ui-font-color: hsl(210, 6%, 21%);
+    --vxe-ui-font-primary-color: #1677FF;
+}
+
+.vxe-pager.is--background .vxe-pager--jump-next:not(.is--disabled).is--active,
+.vxe-pager.is--background .vxe-pager--jump-prev:not(.is--disabled).is--active,
+.vxe-pager.is--background .vxe-pager--num-btn:not(.is--disabled).is--active,
+.vxe-pager.is--perfect .vxe-pager--jump-next:not(.is--disabled).is--active,
+.vxe-pager.is--perfect .vxe-pager--jump-prev:not(.is--disabled).is--active,
+.vxe-pager.is--perfect .vxe-pager--num-btn:not(.is--disabled).is--active {
+    background-color: var(--vxe-ui-font-primary-color) !important;
+    color: #fff
+}
