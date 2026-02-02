@@ -17,11 +17,8 @@
 ---
 
 ## 环境要求
-
-- Node.js：建议 **18+ / 20+**
+- npm 10.8.2
+- pnpm 10.28.1
+- Node.js：v20.18.0+
 - 包管理器：推荐 **pnpm**
 
-安装 pnpm：
-
-```bash
-npm i -g pnpm
