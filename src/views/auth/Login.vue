@@ -5,8 +5,8 @@
 
         <!-- 顶部栏 -->
         <div class="fixed left-6 top-5 z-10 flex items-center gap-2 select-none">
-            <img src="@/assets/nexus-logo.png" alt="Nexus Logo" class="h-12 w-12" />
-            <span class="text-[20px] text-slate-900">Nexus Admin</span>
+            <img :src="systemLogo || DEFAULT_LOGO" alt="Logo" class="h-12 w-12 object-contain" />
+            <span class="text-[20px] text-slate-900">{{ systemName || DEFAULT_SYSTEM_NAME }}</span>
         </div>
 
 
@@ -19,7 +19,7 @@
                         <div class="text-[26px] font-bold text-slate-900 flex items-center gap-2">
                             欢迎回来 <span class="text-[22px]">👋</span>
                         </div>
-                        <img src="@/assets/nexus-logo.png" alt="Nexus Logo" class="h-12 w-12" />
+                        <img :src="systemLogo || DEFAULT_LOGO" alt="Nexus Logo" class="h-12 w-12 object-contain" />
 
                     </div>
                     <div class="mt-2 text-[13px] text-slate-500">
@@ -61,20 +61,40 @@ import { message } from 'ant-design-vue'
 import { useRouter, useRoute } from 'vue-router'
 import { loginApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import { getSystemSettingApi } from '@/api/setting'
+import { useAppStore } from '@/stores/app'
+import { FILE_ACCESS_URL } from '@/config/global'
+import { DEFAULT_LOGO, DEFAULT_SYSTEM_NAME } from '@/config/global'
+
 const router = useRouter()
 const route = useRoute()
+const authStore = useAuthStore()
+const appStore = useAppStore()
 
 type LoginForm = {
     username: string
     password: string
 }
 
+const systemName = computed(() => appStore.systemName)
+const systemLogo = computed(() => {
+    if (appStore.systemLogo) {
+        return FILE_ACCESS_URL + appStore.systemLogo
+    }
+    return ""
+})
 const year = computed(() => new Date().getFullYear())
 
 const form = reactive<LoginForm>({
-    username: 'admin',
+    username: authStore.loginAccountName || '',
     password: '',
 })
+
+const loadSystemSetting = async () => {
+    const resp = await getSystemSettingApi()
+    appStore.systemName = resp.data?.systemName
+    appStore.systemLogo = resp.data?.systemLogo
+}
 
 const loading = ref(false)
 
@@ -84,14 +104,17 @@ const onSubmit = async () => {
         const res = await loginApi(form)
         console.log(res);
         message.success('登录成功')
-        useAuthStore().setToken(res.data.token)
+        authStore.setToken(res.data.token)
+        authStore.setUserInfo(res.data.userInfo)
+        authStore.setLoginAccountName(form.username)
         // 登录成功后跳转到首页
-        const redirect = (route.query.redirect as string) || '/dashboard'
+        const redirect = (route.query.redirect as string) || '/'
         router.replace(redirect)
     } finally {
         loading.value = false
     }
 }
+loadSystemSetting()
 </script>
 
 <style scoped>

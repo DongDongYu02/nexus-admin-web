@@ -7,11 +7,18 @@
   >
     <!-- Logo 区域 -->
     <div
-      class="text-white text-[20px] flex items-center transition-all duration-200"
-      :class="collapsedModel ? 'justify-center py-5' : 'justify-start gap-2 px-5 py-5'"
+      class="text-white flex items-center transition-all duration-200"
+      :class="collapsedModel ? 'justify-center py-5' : 'justify-starat pl-1 pr-2 py-2 gap-3'"
     >
-      <img :src="logo" alt="logo" width="50" />
-      <span v-if="!collapsedModel" class="whitespace-nowrap">{{ title }}</span>
+      <div class="logo-wrapper flex items-center justify-center shrink-0" :class="collapsedModel ? 'w-10 h-10' : 'w-12 h-12'">
+        <img :src="logo" alt="logo" class="max-w-full max-h-full object-contain" />
+      </div>
+      <span 
+        v-if="!collapsedModel" 
+        class="whitespace-nowrap text-[22px] font-semibold tracking-wide bg-linear-to-r from-white to-blue-200 bg-clip-text text-transparent truncate"
+      >
+        {{ title }}
+      </span>
     </div>
 
     <!-- Menu -->
@@ -29,7 +36,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { MenuProps } from 'ant-design-vue'
-
 //  Props
 const props = withDefaults(
   defineProps<{

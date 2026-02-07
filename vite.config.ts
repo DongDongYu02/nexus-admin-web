@@ -5,6 +5,7 @@ import { AntDesignVueResolver } from 'unplugin-vue-components/resolvers'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { lazyImport, VxeResolver } from 'vite-plugin-lazy-import'
+
 export default defineConfig({
   plugins: [
     vue(),

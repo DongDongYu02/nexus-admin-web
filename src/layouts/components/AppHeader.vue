@@ -9,30 +9,43 @@
       <reload-outlined class="icon-btn" @click="emitRefresh" />
 
       <!-- 面包屑 -->
-      <!-- <transition name="bc" mode="out-in"> -->
+      <transition name="bc" mode="out-in">
         <a-breadcrumb class="ml-2" :key="breadcrumbKey">
           <template #separator>
             <right-outlined v-if="breadcrumbs.length > 1" style="font-size: 10px;" />
             <span v-else></span>
           </template>
           <a-breadcrumb-item v-for="(item, idx) in breadcrumbs" :key="idx">
-            {{ item }}
+            <span v-if="item.icon" class="breadcrumb-icon-wrapper">
+              <component :is="resolveIcon(item.icon)" class="breadcrumb-icon" />
+            </span>
+            {{ item.title }}
           </a-breadcrumb-item>
         </a-breadcrumb>
-      <!-- </transition> -->
+      </transition>
 
       <div class="ml-auto pr-1">
         <a-dropdown v-model:open="userMenuOpen" :trigger="['hover']" placement="bottomRight"
           overlayClassName="user-dropdown-overlay">
-          <a-avatar class="user-avatar" :size="40" :src="logo" />
+          <a-avatar class="user-avatar" :size="40" :src="userAvatar">
+            <template #icon v-if="!authStore.avatar">
+              <UserOutlined />
+            </template>
+          </a-avatar>
           <template #overlay>
             <div class="user-pop" @click.stop>
               <!-- 顶部用户信息 -->
               <div class="user-head">
-                <a-avatar :size="40" :src="logo" />
+                <a-image v-if="authStore.avatar" :src="userAvatar" :width="36" :height="36"
+                  style="border-radius: 50%; object-fit: contain; cursor: pointer;" :preview="{ mask: true }" />
+                <a-avatar :size="40" v-if="!authStore.avatar">
+                  <template #icon>
+                    <UserOutlined />
+                  </template>
+                </a-avatar>
                 <div class="user-info">
                   <div class="user-name">
-                    Admin
+                    {{ userNickname }}
                   </div>
                 </div>
               </div>
@@ -67,27 +80,58 @@
     @cancel="logoutComfirmModalVisible = false" ok-text="确定" cancel-text="取消">
     <p>您确定要退出登录吗？</p>
   </a-modal>
+
+  <!-- 修改密码弹窗 -->
+  <a-modal v-model:open="passwordModalVisible" title="修改密码" :confirm-loading="passwordLoading"
+    @ok="onConfirmChangePassword" @cancel="onCancelChangePassword" ok-text="确定" cancel-text="取消">
+    <a-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" :label-col="{ span: 4 }">
+      <a-form-item label="旧密码" name="oldPassword">
+        <a-input-password v-model:value="passwordForm.oldPassword" placeholder="请输入原密码" />
+      </a-form-item>
+      <a-form-item label="新密码" name="newPassword">
+        <a-input-password v-model:value="passwordForm.newPassword" placeholder="请输入新密码" />
+      </a-form-item>
+      <a-form-item label="确认密码" name="confirmPassword">
+        <a-input-password v-model:value="passwordForm.confirmPassword" placeholder="请再次输入新密码" />
+      </a-form-item>
+    </a-form>
+  </a-modal>
 </template>
 
 <script setup lang="ts">
+import logo from '@/assets/nexus-logo.png';
 import {
-  MenuUnfoldOutlined,
+  LockOutlined,
+  LogoutOutlined,
   MenuFoldOutlined,
+  MenuUnfoldOutlined,
   ReloadOutlined,
   RightOutlined,
-  UserOutlined,
-  LogoutOutlined,
-  LockOutlined
-} from '@ant-design/icons-vue'
-import { computed, ref } from 'vue'
-import logo from '@/assets/nexus-logo.png'
+  UserOutlined
+} from '@ant-design/icons-vue';
+import { message, type FormInstance } from 'ant-design-vue';
+import type { Rule } from 'ant-design-vue/es/form';
+import { computed, reactive, ref } from 'vue';
 
+import { changePasswordApi, logoutApi } from '@/api/auth';
+import { FILE_ACCESS_URL } from '@/config/global';
+import router from "@/router";
+import { resolveIcon, type BreadcrumbItem } from '@/router/dynamic';
 import { useAuthStore } from "@/stores/auth";
-import router from "@/router"
-const breadcrumbKey = computed(() => props.breadcrumbs.join(' / '))
+
+const authStore = useAuthStore()
+
+// 用户信息
+const userNickname = computed(() => authStore.nickname || '用户')
+const userAvatar = computed(() => {
+  const avatar = authStore.avatar
+  return avatar ? FILE_ACCESS_URL + avatar : logo
+})
+
+const breadcrumbKey = computed(() => props.breadcrumbs.map(b => b.title).join(' / '))
 const props = defineProps<{
   collapsed: boolean
-  breadcrumbs: string[]
+  breadcrumbs: BreadcrumbItem[]
 }>()
 
 const emit = defineEmits<{
@@ -113,7 +157,7 @@ const onMenuClick = (key: string) => {
       console.log('跳转：个人中心')
       break
     case 'resetPassword':
-      console.log('修改密码')
+      openPasswordModal()
       break
     case 'logout':
       onLogoutClick()
@@ -121,6 +165,69 @@ const onMenuClick = (key: string) => {
   }
 }
 
+// ========== 修改密码 ==========
+const passwordModalVisible = ref(false)
+const passwordLoading = ref(false)
+const passwordFormRef = ref<FormInstance>()
+const passwordForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
+
+const validateConfirmPassword = async (_rule: Rule, value: string) => {
+  if (value && value !== passwordForm.newPassword) {
+    return Promise.reject('两次输入的密码不一致')
+  }
+  return Promise.resolve()
+}
+
+const passwordRules: Record<string, Rule[]> = {
+  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, message: '密码长度不能少于6位', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    { validator: validateConfirmPassword, trigger: 'blur' }
+  ]
+}
+
+const openPasswordModal = () => {
+  passwordForm.oldPassword = ''
+  passwordForm.newPassword = ''
+  passwordForm.confirmPassword = ''
+  passwordModalVisible.value = true
+}
+
+const onCancelChangePassword = () => {
+  passwordFormRef.value?.resetFields()
+  passwordModalVisible.value = false
+}
+
+const onConfirmChangePassword = async () => {
+  try {
+    await passwordFormRef.value?.validate()
+    passwordLoading.value = true
+    await changePasswordApi({
+      oldPassword: passwordForm.oldPassword,
+      newPassword: passwordForm.newPassword
+    })
+    message.success('密码修改成功，请重新登录')
+    passwordModalVisible.value = false
+    // 修改成功后退出登录
+    useAuthStore().clearToken()
+    router.push('/login')
+  } catch (error: any) {
+    // 表单验证失败不提示
+    if (error?.errorFields) return
+  } finally {
+    passwordLoading.value = false
+  }
+}
+
+// ========== 退出登录 ==========
 const logoutComfirmModalVisible = ref(false)
 
 const onLogoutClick = () => {
@@ -129,6 +236,7 @@ const onLogoutClick = () => {
 
 const onConfirmLogoutClick = () => {
   useAuthStore().clearToken();
+  logoutApi();
   router.push(`/login`);
 }
 </script>
@@ -192,11 +300,14 @@ const onConfirmLogoutClick = () => {
 
 :deep(.ant-avatar >img) {
   object-fit: contain !important;
+  padding: 2px;
+  background: #f5f5f5;
+  border-radius: 50%;
 }
 
 :deep(.ant-avatar) {
-  padding: 3px;
   transition: all 0.2s ease;
+  background: #f5f5f5;
   /* 添加平滑过渡效果 */
 }
 
@@ -276,5 +387,35 @@ const onConfirmLogoutClick = () => {
 
 .user-item.danger:hover {
   background: rgba(255, 77, 79, 0.08);
+}
+
+:deep(.ant-breadcrumb-link) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.breadcrumb-icon-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+}
+
+.breadcrumb-icon {
+  animation: fadeIn 0.25s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 </style>

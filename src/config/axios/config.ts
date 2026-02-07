@@ -43,4 +43,11 @@ export interface ApiResult<T = any> {
   success?: boolean;
 }
 
+export interface PageResult<T = any> {
+  records: T[];
+  total: number;
+  size: number;
+  current: number;
+}
+
 export { config }

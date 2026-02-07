@@ -31,7 +31,7 @@
             </div>
 
             <div v-if="showPager" class="pager shrink-0 pt-3">
-                <vxe-pager v-model:currentPage="page.currentPage" v-model:pageSize="page.pageSize" :total="page.total"
+                <vxe-pager v-model:pageNo="page.pageNo" v-model:pageSize="page.pageSize" :total="page.total"
                     :size="pagerSize" :background="pagerBackground" :layouts="pagerLayouts"
                     @page-change="onPageChange" />
             </div>
@@ -44,7 +44,7 @@ import { computed, reactive, ref, useSlots, watch } from 'vue'
 import type { PropType } from 'vue'
 import type { VxeGridInstance, VxeGridProps, VxeTableEvents } from 'vxe-table'
 
-type PageQuery = { currentPage: number; pageSize: number }
+export type PageQuery = { pageNo: number; pageSize: number }
 type PageResult<T = any> = { total: number; result: T[] }
 type RequestFn<T = any> = (query: PageQuery) => Promise<PageResult<T>>
 
@@ -52,7 +52,7 @@ const props = defineProps({
     /** 列配置（直接传 vxe 的 columns） */
     columns: { type: Array as PropType<VxeGridProps['columns']>, required: true },
 
-    /** 拉取数据函数：({currentPage,pageSize}) => Promise<{total,result}> */
+    /** 拉取数据函数：({pageNo,pageSize}) => Promise<{total,result}> */
     request: { type: Function as PropType<RequestFn>, required: true },
 
     /** 额外 grid 配置（会 merge 进默认配置） */
@@ -72,7 +72,7 @@ const props = defineProps({
     },
 
     /** 受控分页（可选） */
-    currentPage: { type: Number, default: 1 },
+    pageNo: { type: Number, default: 1 },
     pageSize: { type: Number, default: 10 },
 
     /** 操作列 */
@@ -89,7 +89,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits<{
-    (e: 'update:currentPage', v: number): void
+    (e: 'update:pageNo', v: number): void
     (e: 'update:pageSize', v: number): void
     (e: 'loaded', payload: { total: number; rows: any[] }): void
     (e: 'selection-change', payload: { records: any[]; hasSelection: boolean }): void
@@ -109,13 +109,13 @@ const customSlotNames = computed(() =>
 
 const page = reactive({
     total: 0,
-    currentPage: props.currentPage,
+    pageNo: props.pageNo,
     pageSize: props.pageSize
 })
 
 watch(
-    () => props.currentPage,
-    (v) => (page.currentPage = v)
+    () => props.pageNo,
+    (v) => (page.pageNo = v)
 )
 watch(
     () => props.pageSize,
@@ -202,7 +202,7 @@ const cssVars = computed(() => ({
 const reload = async () => {
     loading.value = true
     try {
-        const data = await props.request({ currentPage: page.currentPage, pageSize: page.pageSize })
+        const data = await props.request({ pageNo: page.pageNo, pageSize: page.pageSize })
         rows.value = data.result
         page.total = data.total
         emit('loaded', { total: data.total, rows: data.result })
@@ -212,9 +212,9 @@ const reload = async () => {
 }
 
 const onPageChange = ({ currentPage, pageSize }: { currentPage: number; pageSize: number }) => {
-    page.currentPage = currentPage
+    page.pageNo = currentPage
     page.pageSize = pageSize
-    emit('update:currentPage', currentPage)
+    emit('update:pageNo', currentPage)
     emit('update:pageSize', pageSize)
     reload()
 }

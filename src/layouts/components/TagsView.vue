@@ -7,7 +7,12 @@
         <a-tab-pane v-for="item in visitedViews" :key="item.fullPath"
           :closable="!item.affix && visitedViews.length > 1">
           <template #tab>
-            <span class="tab-label">{{ item.title }}</span>
+            <span class="tab-label">
+              <span v-if="item.icon" class="tab-icon-wrapper">
+                <component :is="resolveIcon(item.icon)" class="tab-icon" />
+              </span>
+              {{ item.title }}
+            </span>
           </template>
         </a-tab-pane>
       </a-tabs>
@@ -66,7 +71,8 @@
           <icon-arrow-down />
         </button>
       </a-dropdown>
-      <button class="border-r border-r-[#F0F0F0] w-11 text-[#71717A]  h-full cursor-pointer hover:bg-gray-100" @click="appStore.toggleMaximize">
+      <button class="border-r border-r-[#F0F0F0] w-11 text-[#71717A]  h-full cursor-pointer hover:bg-gray-100"
+        @click="appStore.toggleMaximize">
         <fullscreen-outlined v-if="!isMaximized" />
         <fullscreen-exit-outlined v-else />
       </button>
@@ -78,6 +84,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTagsViewStore } from '@/stores/tagsView'
+import { resolveIcon } from '@/router/dynamic'
 import IconArrowDown from '@/components/icon/IconArrowDown.vue'
 import {
   CloseOutlined,
@@ -98,7 +105,11 @@ const route = useRoute()
 const router = useRouter()
 const tagsStore = useTagsViewStore()
 
-const visitedViews = computed(() => tagsStore.visitedViews)
+const visitedViews = computed(() => {
+  console.log(tagsStore.visitedViews);
+  
+  return tagsStore.visitedViews
+})
 
 const activeKey = computed({
   get: () => route.fullPath,
@@ -308,6 +319,34 @@ const onOpsMenuClick: MenuProps['onClick'] = ({ key }) => {
 .tab-label {
   font-size: 13px;
   line-height: 28px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tab-icon-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+}
+
+.tab-icon {
+  font-size: 13px;
+  animation: tabIconFadeIn 0.25s ease-out;
+}
+
+@keyframes tabIconFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 

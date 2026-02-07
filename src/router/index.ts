@@ -1,8 +1,10 @@
 import { getUserPermissionsApi } from '@/api/auth'
+import { DEFAULT_LOGO, FILE_ACCESS_URL } from '@/config/global'
 import BasicLayout from '@/layouts/BasicLayout.vue'
 import NProgress from '@/plugins/nprogress'
 import { buildRoutesFromMenus } from '@/router/dynamic'
 import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
 import { useTagsViewStore } from '@/stores/tagsView'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
@@ -48,10 +50,10 @@ const addedRouteNames = new Set<string>()
 
 function addDynamicRoutes(dynamicRoutes: RouteRecordRaw[]) {
   for (const r of dynamicRoutes) {
-    if (!r.name) continue
-    if (router.hasRoute(r.name)) continue
+    // 有 name 的路由检查是否重复
+    if (r.name && router.hasRoute(r.name)) continue
     router.addRoute('Root', r)
-    addedRouteNames.add(String(r.name))
+    if (r.name) addedRouteNames.add(String(r.name))
   }
 }
 
@@ -85,15 +87,17 @@ router.beforeEach(async (to, from, next) => {
   // 3) 已登录但还没加载动态路由：拉菜单 → addRoute → 重新进入目标路由
   if (!authStore.routesLoaded) {
     try {
-      const resp: any = await getUserPermissionsApi()
+      const resp = await getUserPermissionsApi()
       console.log(resp);
 
       const menus = resp?.data.permissions ?? []
-      const indexPath = resp?.data.index || '/dashboard' // 获取用户的首页地址
+      const authCodes = resp?.data.authCodes ?? []
+      const indexPath = resp?.data.index || '/'
 
-      // 保存用户首页地址到 store
+      // 保存用户首页地址和权限码到 store
       authStore.indexPath = indexPath
       authStore.setMenus?.(menus)
+      authStore.setAuthCodes?.(authCodes)
 
       const dynamicRoutes = buildRoutesFromMenus(menus)
       addDynamicRoutes(dynamicRoutes)
@@ -121,7 +125,22 @@ router.beforeEach(async (to, from, next) => {
 
 router.afterEach((to) => {
   const tagsViewStore = useTagsViewStore()
+  const appStore = useAppStore()
+  console.log(to);
+  
   if (!to.meta?.hideTab) tagsViewStore.addView(to)
+  
+  // 更新浏览器标签页标题：菜单名称 - 系统名称
+  const pageTitle = to.meta?.title as string
+  const systemName = appStore.systemName || '管理后台'
+  document.title = pageTitle ? `${pageTitle} - ${systemName}` : systemName
+  
+  // 更新浏览器标签页图标
+  const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if (favicon) {
+    favicon.href = appStore.systemLogo ? FILE_ACCESS_URL + appStore.systemLogo : DEFAULT_LOGO
+  }
+  
   NProgress.done()
 })
 

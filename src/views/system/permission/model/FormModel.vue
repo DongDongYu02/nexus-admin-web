@@ -1,5 +1,5 @@
 <template>
-  <DrawerForm :title="isEdit ? '编辑权限' : '新增权限'" :width="730" :open="open" @update:open="emit('update:open', $event)"
+  <DrawerForm :title="isEdit ? '编辑权限' : '新增权限'" :width="720" :open="open" @update:open="emit('update:open', $event)"
     :model-value="form" :rules="rules" @submit="handleSubmit">
     <template #default="{ form: formData }">
       <a-row :gutter="16">
@@ -22,7 +22,9 @@
         </a-col>
         <a-col :span="12">
           <a-form-item :label="formData.type === 3 ? '上级菜单' : '上级目录'" name="pid">
-            <a-select v-model:value="formData.pid" placeholder="请选择" :options="data" />
+            <a-tree-select v-model:value="formData.pid" placeholder="请选择" :tree-data="permissionTreeSelection"
+              tree-default-expand-all show-search allow-clear
+              :fieldNames="{ children: 'children', label: 'name', value: 'id' }" />
           </a-form-item>
         </a-col>
         <a-col v-if="formData.type !== 3" :span="12">
@@ -30,9 +32,9 @@
             <a-input v-model:value="formData.path" placeholder="请输入" allow-clear />
           </a-form-item>
         </a-col>
-        <a-col v-if="formData.type === 1" :span="12">
-          <a-form-item label="重定向地址" name="redirect">
-            <a-input v-model:value="formData.redirect" placeholder="请输入" allow-clear />
+        <a-col v-if="formData.type !== 3" :span="12">
+          <a-form-item label="图标" name="icon">
+            <IconPicker v-model:value="formData.icon" />
           </a-form-item>
         </a-col>
         <a-col v-if="formData.type === 2" :span="12">
@@ -45,9 +47,9 @@
             <a-input v-model:value="formData.authCode" placeholder="请输入" />
           </a-form-item>
         </a-col>
-        <a-col v-if="formData.type !== 3" :span="12">
-          <a-form-item label="图标" name="icon">
-            <IconPicker v-model:value="formData.icon" />
+        <a-col v-if="formData.type === 1" :span="12">
+          <a-form-item label="重定向" name="redirect">
+            <a-input v-model:value="formData.redirect" placeholder="请输入" allow-clear />
           </a-form-item>
         </a-col>
         <a-col :span="12">
@@ -88,11 +90,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, computed, watch } from 'vue'
-import type { Rule } from 'ant-design-vue/es/form'
+import { getPermissionTreeSelectApi, type PermissionTreeSelectVO, type PermissionVO } from '@/api/permission'
 import DrawerForm from '@/components/DrawerForm.vue'
-import type { PermissionVO } from '@/api/permission'
 import IconPicker from '@/components/icon/IconPicker.vue'
+import type { Rule } from 'ant-design-vue/es/form'
+import { computed, reactive, ref, watch } from 'vue'
 
 export interface PermissionForm {
   pid: string | null
@@ -122,7 +124,6 @@ const emit = defineEmits<{
 
 const isEdit = computed(() => !!props.record?.id)
 
-const data: any = [{ value: '0', label: '根目录' }]
 
 const getDefaultForm = (): PermissionForm => ({
   pid: null,
@@ -141,10 +142,11 @@ const getDefaultForm = (): PermissionForm => ({
 })
 
 const form = reactive<PermissionForm>(getDefaultForm())
+const permissionTreeSelection = ref<PermissionTreeSelectVO[]>([]);
 
 // 监听 record 变化，填充表单
 watch(() => props.record, (val) => {
-  if (val) {
+  if (val?.id) {
     // 编辑模式：填充数据
     form.pid = val.pid || null
     form.authCode = val.authCode || ''
@@ -160,8 +162,12 @@ watch(() => props.record, (val) => {
     form.keepAlive = val.keepAlive === 1
     form.hidden = val.hidden === 1
   } else {
-    // 新增模式：重置表单
-    Object.assign(form, getDefaultForm())
+    // 新增模式
+    const defaults = getDefaultForm()
+    Object.assign(form, defaults, {
+      pid: val?.pid || null,
+      type: val?.type || defaults.type
+    })
   }
 }, { immediate: true })
 
@@ -195,11 +201,17 @@ const rules = computed<Record<string, Rule[]>>(() => {
     }
   }
 })
+const getPermissionTreeSelect = async (includeTypes: number[]) => {
+  const resp = await getPermissionTreeSelectApi({ includeTypes });
+  permissionTreeSelection.value = resp.data;
+}
 
 const handleSubmit = (values: PermissionForm) => {
-  console.log('values', values)
   emit('submit', values)
 }
+
+getPermissionTreeSelect([1, 2]);
+
 </script>
 
 <style scoped></style>

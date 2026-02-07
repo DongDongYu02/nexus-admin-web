@@ -6,6 +6,7 @@ export interface TagView {
   path: string
   name?: string
   title: string
+  icon?: string
   affix?: boolean
   keepAlive?: boolean
 }
@@ -23,7 +24,6 @@ export const useTagsViewStore = defineStore('tagsView', {
   actions: {
     addView(route: RouteLocationNormalizedLoaded) {
       if (route.meta?.hideTab) return
-
       this.addVisitedView(route)
       this.addCachedView(route)
     },
@@ -37,14 +37,15 @@ export const useTagsViewStore = defineStore('tagsView', {
         path: route.path,
         name: route.name as string,
         title: getTitle(route),
+        icon: route.meta?.icon as string | undefined,
         affix: !!route.meta?.affix,
         keepAlive: !!route.meta?.keepAlive
       })
     },
 
     addCachedView(route: RouteLocationNormalizedLoaded) {
-      console.log('route：',route);
-      
+      console.log('route：', route);
+
       if (!route.meta?.keepAlive) {
         console.log('❌ addCachedView: keepAlive=false, 不缓存', route.name)
         return
@@ -91,7 +92,7 @@ export const useTagsViewStore = defineStore('tagsView', {
   },
   persist: {
     key: 'nexus-tags-view',
-    storage: sessionStorage, 
+    storage: sessionStorage,
     pick: ['visitedViews', 'cachedViews']
   }
 })

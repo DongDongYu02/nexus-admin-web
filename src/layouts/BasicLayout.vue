@@ -2,7 +2,7 @@
   <a-layout class="nexus-shell" :class="{ maximized: isMaximized }" style="height: 100vh">
     <!-- Sider -->
     <SideMenu v-model:collapsed="collapsed" v-model:selectedKeys="selectedKeys" v-model:openKeys="openKeys" :logo="logo"
-      title="Nexus Admin" :menu-items="menuItems" @menuClick="onMenuClick" />
+      :title="title" :menu-items="menuItems" @menuClick="onMenuClick" />
     <!-- Main -->
     <a-layout>
       <AppHeader v-model:collapsed="collapsed" :breadcrumbs="breadcrumbs" @refresh="refreshRoute" />
@@ -13,7 +13,6 @@
 </template>
 
 <script setup lang="ts">
-import logo from '@/assets/nexus-logo.png'
 import AppContent from '@/layouts/components/AppContent.vue'
 import AppHeader from '@/layouts/components/AppHeader.vue'
 import SideMenu from '@/layouts/components/SideMenu.vue'
@@ -22,15 +21,17 @@ import { useAppStore } from '@/stores/app'
 import { useTagsViewStore } from '@/stores/tagsView'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { FILE_ACCESS_URL ,DEFAULT_LOGO, DEFAULT_SYSTEM_NAME } from '@/config/global'
 
-
+const appStore = useAppStore()
 const router = useRouter()
 const route = useRoute()
 
 const tagsViewStore = useTagsViewStore()
 const cachedViews = computed(() => tagsViewStore.cachedViews)
+const logo = computed(() => appStore.systemLogo !== '' ? FILE_ACCESS_URL + appStore.systemLogo : DEFAULT_LOGO)
+const title = computed(() => appStore.systemName !== '' ? appStore.systemName : DEFAULT_SYSTEM_NAME)
 
-const appStore = useAppStore()
 const isMaximized = computed(() => appStore.maximized)
 const onKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape') {
@@ -43,7 +44,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 const collapsed = ref(false)
 
-import { buildMenuItemsFromMenus } from '@/router/dynamic'
+import { buildBreadcrumbs, buildMenuItemsFromMenus } from '@/router/dynamic'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
@@ -61,7 +62,10 @@ watch(
   (path) => {
     selectedKeys.value = [path]
     const parent = getParentKey(path)
-    openKeys.value = parent ? [parent] : []
+    // 只添加当前路由的父级，不替换整个数组，保持其他菜单的展开状态
+    if (parent && !openKeys.value.includes(parent)) {
+      openKeys.value = [...openKeys.value, parent]
+    }
   },
   { immediate: true }
 )
@@ -76,11 +80,7 @@ function getParentKey(path: string) {
 }
 
 const breadcrumbs = computed(() => {
-  const matched = route.matched
-    .filter((r) => r.meta?.title)
-    .map((r) => String(r.meta.title))
-
-  return matched
+  return buildBreadcrumbs(authStore.menus, route.path)
 })
 
 const refreshRoute = async () => {

@@ -76,14 +76,8 @@ const formRef = ref<FormInstance>()
 const loading = ref(false)
 const formData = ref<T>({ ...props.modelValue } as T)
 
-// 监听 modelValue 变化
-watch(
-  () => props.modelValue,
-  (newVal) => {
-    formData.value = { ...newVal } as T
-  },
-  { deep: true }
-)
+// 监听 modelValue 变化（仅在抽屉打开时不更新，避免覆盖用户输入）
+// 抽屉打开时的初始化由下面的 open watch 处理
 
 // 监听 open 变化
 watch(
@@ -99,6 +93,7 @@ watch(
 
 /** 关闭抽屉 */
 const handleClose = () => {
+   formRef.value?.resetFields()
   emit('update:open', false)
   emit('cancel')
 }
@@ -142,6 +137,7 @@ const clearValidate = (fields?: string[]) => {
 
 // 暴露方法给父组件
 defineExpose({
+  formData,
   validate,
   validateFields,
   resetForm,
